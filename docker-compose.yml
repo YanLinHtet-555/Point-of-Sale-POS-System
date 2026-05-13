@@ -1,0 +1,54 @@
+services:
+
+  # ── PostgreSQL ────────────────────────────────────────────────
+  db:
+    image: postgres:16
+    container_name: pos-db
+    environment:
+      POSTGRES_USER:     ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB:       ${DB_NAME}
+    ports:
+      - "5433:5432"
+    volumes:
+      - pos_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # ── FastAPI backend ───────────────────────────────────────────
+  backend:
+    build: ./backend
+    container_name: pos-backend
+    environment:
+      DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}
+      APP_ENV:      ${APP_ENV}
+      SECRET_KEY:   ${SECRET_KEY}
+      SEED_ADMIN_EMAIL:    ${SEED_ADMIN_EMAIL:-admin@pos.local}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-admin123}
+      SEED_ADMIN_NAME:     ${SEED_ADMIN_NAME:-Admin}
+      SEED_STAFF_EMAIL:    ${SEED_STAFF_EMAIL:-staff@pos.local}
+      SEED_STAFF_PASSWORD: ${SEED_STAFF_PASSWORD:-staff123}
+      SEED_STAFF_NAME:     ${SEED_STAFF_NAME:-Staff}
+    ports:
+      - "8001:8001"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ── React frontend (nginx) ────────────────────────────────────
+  frontend:
+    build: ./frontend
+    container_name: pos-frontend
+    environment:
+      BACKEND_URL: ${BACKEND_URL}
+    ports:
+      - "3000:80"
+    restart: unless-stopped
+
+volumes:
+  pos_db_data:

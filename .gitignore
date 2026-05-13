@@ -1,0 +1,7 @@
+# Environment files — never commit real secrets
+.env
+!.env.example
+
+# OS
+.DS_Store
+Thumbs.db
